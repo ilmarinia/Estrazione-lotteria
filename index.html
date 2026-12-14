@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090909">
+  <meta name="description" content="Estrai numeri a sorte, uno alla volta, e rivedili in grande.">
+  <title>Estrazione lotteria</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      background: #090909;
+      color: #eee;
+      font-variant-numeric: tabular-nums;
+      --muted: #b4b4b4;
+      --accent: #5AC8FA;
+    }
+    * { box-sizing: border-box; }
+    body, h1, h2, p, ol { margin: 0; }
+    body:has(dialog[open]) { overflow: hidden; }
+    [hidden] { display: none !important; }
+    main { width: min(100% - 2rem, 49rem); margin: auto; padding: clamp(1rem, 4vh, 3rem) 0; }
+    header, .history-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    header { margin-bottom: .875rem; }
+    h1 { font-size: 1.05rem; text-transform: uppercase; }
+    h2 { font-size: 1.05rem; }
+    .progress { color: var(--muted); font-size: .9375rem; margin-top: .2rem; }
+    .card { padding: clamp(.875rem, 2.5vw, 1.4rem); background: #151515; border-radius: 1rem; }
+    .layout { display: grid; grid-template-columns: minmax(0,1fr); gap: .75rem; }
+    .fields { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: .5rem; }
+    label { display: grid; grid-template-rows: 1fr auto; gap: .45rem; min-width: 0; color: var(--muted); font-size: .875rem; text-transform: uppercase; }
+    button, input, .chip { font: inherit; color: inherit; background: #262626; border: 0; border-radius: .625rem; }
+    input { width: 100%; min-width: 0; padding: .6rem .25rem; text-align: center; font-size: clamp(1.25rem, 5vw, 1.75rem); font-weight: 700; color: #eee; appearance: textfield; }
+    input::-webkit-inner-spin-button { appearance: none; }
+    input:disabled { opacity: 1; -webkit-text-fill-color: #ccc; background: #1e1e1e; }
+    button { cursor: pointer; min-height: 2.75rem; padding: .65rem .85rem; font-weight: 650; }
+    button:hover { background: #383838; }
+    button:active { transform: scale(.985); }
+    :focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    [aria-invalid=true] { outline: 2px solid #ff525b; }
+    .error { margin-top: .8rem; color: #ff9096; }
+    .hint { margin-top: .55rem; color: var(--muted); line-height: 1.4; }
+    ol { display: flex; flex-wrap: wrap; gap: .375rem; list-style: none; padding: 0; }
+    ol:not(:empty) { margin-top: .75rem; }
+    li { flex: 0 0 calc((100% - 1.5rem) / 5); min-width: max-content; }
+    .chip { display: grid; place-items: center; width: 100%; min-height: 3.25rem; padding: .45rem; font-size: clamp(1.125rem, 4vw, 1.6rem); font-weight: 700; }
+    button.chip { background: #e9e9e9; color: #111; }
+    button.chip[aria-pressed="true"] { background: var(--accent); color: #090909; }
+    .stage { text-align: center; container-type: inline-size; }
+    .stage { margin: 1rem 0 1.25rem; padding: 1.4rem 0; border-block: 1px solid #333; }
+    .caption { color: var(--muted); font-size: .875rem; letter-spacing: .14em; text-transform: uppercase; }
+    .number {
+      color: var(--accent);
+      font-size: min(var(--cap, clamp(9rem, 30svh, 18rem)), calc(148cqw / var(--digits, 2)));
+      font-weight: 750;
+      line-height: 1.06;
+    }
+    #current { display: grid; place-items: center; min-height: min(32svh, 19rem, 76cqw); }
+    .primary { display: flex; align-items: center; justify-content: center; gap: .75rem; width: 100%; min-height: 4rem; background: #e9e9e9; color: #111; font-size: 1.25rem; letter-spacing: .045em; text-transform: uppercase; }
+    .primary::before { content: ""; border-block: .45em solid transparent; border-left: .72em solid; }
+    .primary:hover, button.chip:hover { background: white; }
+    dialog { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; background: #090909; color: #eee; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    @media (max-width: 26rem) {
+      h1 { font-size: .94rem; }
+      .secondary { font-size: .9rem; padding-inline: .6rem; }
+      label { font-size: .875rem; text-transform: none; }
+      .fields { grid-template-columns: 1fr 1fr 1.45fr; }
+    }
+    button { touch-action: manipulation; }
+    @media (max-width: 48rem), (pointer: coarse) and (max-height: 32rem) {
+      main, dialog {
+        padding: max(.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+                 max(.875rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+      }
+      main {
+        width: 100%;
+        min-height: 100svh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      header { min-height: 2.75rem; margin-bottom: .75rem; }
+      .layout { display: flex; flex-direction: column; flex: 1; }
+      .layout > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+      .layout:has(#draw[hidden]) .stage { border-bottom: 0; margin-bottom: 0; }
+
+      .stage {
+        flex: 1;
+        display: grid;
+        align-content: center;
+        margin: .875rem 0;
+        padding: .875rem 0;
+      }
+      #current { min-height: 0; --cap: 36svh; }
+      #results {
+        max-height: 24svh;
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: .25rem;
+        margin-inline: -.25rem;
+      }
+      #results:empty { padding: 0; }
+      #results:has(button) { max-height: 33svh; }
+      .chip { padding-inline: .2rem; }
+      .actions { position: sticky; bottom: max(.5rem, env(safe-area-inset-bottom)); }
+      input { min-height: 3rem; }
+    }
+    @media (max-height: 36rem) {
+      .stage { padding: .5rem 0; margin: .5rem 0; }
+      #current { --cap: 24svh; }
+      #results { max-height: max(4rem, 19svh); }
+    }
+    #panel {
+      width: min(30rem, 100% - 1.5rem);
+      height: auto;
+      max-height: 92dvh;
+      margin: auto;
+      padding: 0;
+      border-radius: 1rem;
+      text-align: left;
+      background: #151515;
+      border: 1px solid #393939;
+    }
+    #panel[open] { display: block; }
+    #panel::backdrop { background: rgb(0 0 0 / 75%); }
+    #settings-title { margin-bottom: 1.25rem; font-size: 1.25rem; }
+    .panel-actions { display: flex; gap: .5rem; margin-top: 1.25rem; }
+    .panel-actions button { flex: 1; min-height: 3.25rem; }
+    #save { color: #111; background: #eee; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Estrazione lotteria</h1>
+        <p class="progress" id="progress">0 estratti</p>
+      </div>
+      <button class="secondary" id="options" aria-haspopup="dialog" aria-controls="panel">Impostazioni</button>
+      <button class="secondary" id="restart" type="button" hidden>Nuova estrazione</button>
+    </header>
+    <div class="layout">
+
+      <div class="card">
+        <section class="history" aria-labelledby="history-title">
+          <div class="history-head">
+            <h2 id="history-title">Numeri estratti</h2>
+
+          </div>
+          <ol id="results"></ol>
+          <p class="hint" id="hint">I numeri usciti appariranno qui.</p>
+        </section>
+        <section class="stage" aria-labelledby="stage-title">
+          <h2 class="caption" id="stage-title">Pronto per estrarre</h2>
+          <p class="number" id="current">–</p>
+        </section>
+        <div class="actions">
+          <button class="action primary" id="draw" type="button">Estrai</button>
+
+        </div>
+      </div>
+    </div>
+    <p class="sr-only" id="announcement" role="status"></p>
+  </main>
+
+  <dialog id="panel" aria-labelledby="settings-title">
+      <form class="card" id="settings" aria-labelledby="settings-title" novalidate>
+        <h2 id="settings-title">Impostazioni</h2>
+        <div class="fields">
+          <label>Da <input id="minimum" type="number" inputmode="numeric" step="1" value="1" aria-describedby="error"></label>
+          <label>A <input id="maximum" type="number" inputmode="numeric" step="1" value="90" aria-describedby="error"></label>
+          <label>Quanti numeri <input id="quantity" type="number" inputmode="numeric" step="1" min="1" value="5" aria-describedby="error"></label>
+        </div>
+        <p class="error" id="error" role="alert" hidden></p>
+        <div class="panel-actions">
+          <button type="button" id="cancel">Annulla</button>
+          <button type="submit" id="save">Salva</button>
+        </div>
+      </form>
+  </dialog>
+
+
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const settings = byId('settings');
+    const minimum = byId('minimum');
+    const maximum = byId('maximum');
+    const quantity = byId('quantity');
+    const inputs = [minimum, maximum, quantity];
+    const error = byId('error');
+    const results = byId('results');
+    const progress = byId('progress');
+    const hint = byId('hint');
+    const current = byId('current');
+    const stageTitle = byId('stage-title');
+    const draw = byId('draw');
+    const restart = byId('restart');
+    const announcement = byId('announcement');
+    let round;
+
+    function clearError() {
+      error.hidden = true;
+      inputs.forEach((field) => field.removeAttribute('aria-invalid'));
+    }
+
+    function showError(field, message) {
+      field.setAttribute('aria-invalid', 'true');
+      error.textContent = message;
+      error.hidden = false;
+      field.focus();
+    }
+
+    function validateSettings() {
+      const [from, to, target] = inputs.map((field) => field.valueAsNumber);
+      if (!Number.isSafeInteger(from)) return showError(minimum, 'Inserisci un numero intero nel campo Da.');
+      if (!Number.isSafeInteger(to)) return showError(maximum, 'Inserisci un numero intero nel campo A.');
+      if (to < from) return showError(maximum, 'Il numero nel campo A deve essere uguale o maggiore di Da.');
+      const size = to - from + 1;
+      if (!Number.isSafeInteger(size)) return showError(maximum, 'L’intervallo è troppo ampio. Avvicina i numeri Da e A.');
+      if (!Number.isSafeInteger(target) || target < 1 || target > size) {
+        return showError(quantity, 'Inserisci quanti numeri estrarre, da 1 a ' + size + '.');
+      }
+      return { from, to, target, size };
+    }
+
+    const panel = byId('panel');
+    const options = byId('options');
+    let saved = validateSettings();
+
+    function configure() {
+      const { from, target, size } = saved;
+      options.hidden = true;
+      round = { from, target, remaining: size, swaps: new Map(), drawn: [] };
+      inputs.forEach((field) => { field.disabled = true; });
+      restart.hidden = false;
+    }
+
+    function randomIndex(size) {
+      const range = 2 ** 53;
+      const limit = range - range % size;
+      const words = new Uint32Array(2);
+      let value;
+      // Rifiuta la coda incompleta per dare la stessa probabilità a ogni indice.
+      do {
+        crypto.getRandomValues(words);
+        value = (words[0] & 0x1fffff) * 2 ** 32 + words[1];
+      } while (value >= limit);
+      return value % size;
+    }
+
+    function takeNumber() {
+      const index = randomIndex(round.remaining);
+      const last = --round.remaining;
+      const picked = round.swaps.get(index) ?? index;
+      // Scambia solo gli indici visitati, senza creare un array per l'intero intervallo.
+      if (index !== last) round.swaps.set(index, round.swaps.get(last) ?? last);
+      round.swaps.delete(last);
+      return round.from + picked;
+    }
+
+    function showNumber(element, number) {
+      const digits = String(number);
+      element.textContent = digits.replace('-', '−');
+      element.style.setProperty('--digits', Math.max(2, digits.length));
+    }
+
+    function selectNumber(button, number, index) {
+      const previous = results.querySelector('[aria-pressed="true"]');
+      if (previous) previous.setAttribute('aria-pressed', 'false');
+      button.setAttribute('aria-pressed', 'true');
+      showNumber(current, number);
+      stageTitle.textContent = 'Estratto ' + (index + 1) + ' di ' + round.target;
+      announcement.textContent = stageTitle.textContent + '. Numero ' + number;
+    }
+
+    function enableReview() {
+      round.drawn.forEach((number, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'chip';
+        showNumber(button, number);
+        button.setAttribute('aria-label', 'Mostra il numero ' + number + ' in grande');
+        button.setAttribute('aria-pressed', String(index === round.drawn.length - 1));
+        button.addEventListener('click', () => selectNumber(button, number, index));
+        results.children[index].replaceChildren(button);
+      });
+    }
+
+    function updateProgress() {
+      progress.textContent = '0 di ' + saved.target + ' · Da ' + saved.from + ' a ' + saved.to;
+    }
+
+    updateProgress();
+    options.addEventListener('click', () => {
+      clearError();
+      minimum.value = saved.from;
+      maximum.value = saved.to;
+      quantity.value = saved.target;
+      panel.showModal();
+    });
+    byId('cancel').addEventListener('click', () => panel.close());
+    settings.addEventListener('input', clearError);
+    settings.addEventListener('submit', (event) => {
+      event.preventDefault();
+      clearError();
+      const values = validateSettings();
+      if (!values) return;
+      saved = values;
+      updateProgress();
+      panel.close();
+    });
+
+    draw.addEventListener('click', () => {
+      if (!round) configure();
+      if (!round || round.drawn.length === round.target) return;
+
+      const number = takeNumber();
+      const ordinal = round.drawn.push(number);
+      const item = document.createElement('li');
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      showNumber(chip, number);
+      item.append(chip);
+      results.append(item);
+      results.scrollTop = results.scrollHeight;
+      showNumber(current, number);
+      progress.textContent = ordinal + ' di ' + round.target + ' · Da ' + saved.from + ' a ' + saved.to;
+      const complete = ordinal === round.target;
+      const missing = round.target - ordinal;
+      const countdown = missing === 1 ? 'Manca 1 numero' : 'Mancano ' + missing + ' numeri';
+      stageTitle.textContent = complete ? 'Estrazione completata' : countdown;
+      hint.hidden = !complete;
+      announcement.textContent = 'Estratto il numero ' + number + '. ' + ordinal + ' di ' + round.target
+        + '. ' + stageTitle.textContent + '.';
+
+      if (complete) {
+        enableReview();
+        hint.textContent = 'Tocca un numero per rivederlo in grande.';
+        draw.hidden = true;
+        results.scrollTop = 0;
+        results.querySelector('button').focus({ preventScroll: true });
+      }
+    });
+
+    restart.addEventListener('click', () => {
+      if (round.drawn.length < round.target && !window.confirm('Vuoi terminare questa estrazione e ricominciare?')) return;
+      round = undefined;
+      inputs.forEach((field) => { field.disabled = false; });
+      results.replaceChildren();
+      showNumber(current, '–');
+      updateProgress();
+      stageTitle.textContent = 'Pronto per estrarre';
+      hint.textContent = 'I numeri usciti appariranno qui.';
+      hint.hidden = false;
+      draw.hidden = false;
+      restart.hidden = true;
+      announcement.textContent = 'Nuova estrazione.';
+      options.hidden = false;
+      options.focus();
+    });
+
+  </script>
+</body>
+</html>
