@@ -59,7 +59,15 @@
     #current { display: grid; place-items: center; min-height: min(32svh, 19rem, 76cqw); }
     .primary { display: flex; align-items: center; justify-content: center; gap: .75rem; width: 100%; min-height: 4rem; background: #e9e9e9; color: #111; font-size: 1.25rem; letter-spacing: .045em; text-transform: uppercase; }
     .primary::before { content: ""; border-block: .45em solid transparent; border-left: .72em solid; }
-    .primary:hover, button.chip:hover { background: white; }
+    .primary:hover, button.chip[aria-pressed="false"]:hover { background: white; }
+    #current.positive { color: #090909; background: var(--accent); border-radius: .85rem; }
+    .palette { margin: 1.25rem 0 0; padding: 0; border: 0; min-width: 0; }
+    .palette legend { padding: 0; color: var(--muted); font-size: .95rem; }
+    .colors { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; margin-top: .6rem; }
+    .colors button { display: flex; align-items: center; gap: .5rem; padding: .6rem; }
+    .colors button::before { content: ""; background: var(--swatch); width: 1rem; height: 1rem; border-radius: 50%; }
+    .colors button[aria-pressed="true"] { background: var(--swatch); color: #090909; }
+    .colors button[aria-pressed="true"]::before { content: "✓"; line-height: 1; }
     dialog { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; background: #090909; color: #eee; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     @media (max-width: 26rem) {
@@ -174,6 +182,10 @@
           <label>Quanti numeri <input id="quantity" type="number" inputmode="numeric" step="1" min="1" value="5" aria-describedby="error"></label>
         </div>
         <p class="error" id="error" role="alert" hidden></p>
+        <fieldset class="palette">
+          <legend>Colore dei numeri</legend>
+          <div class="colors" id="colors"></div>
+        </fieldset>
         <div class="panel-actions">
           <button type="button" id="cancel">Annulla</button>
           <button type="submit" id="save">Salva</button>
@@ -228,6 +240,35 @@
     const panel = byId('panel');
     const options = byId('options');
     let saved = validateSettings();
+    const palette = {
+      Azzurro: '#5AC8FA', Verde: '#30D158', Giallo: '#FFD60A',
+      Arancio: '#FF9F43', Rosso: '#FF626A', Lilla: '#C6A4FF'
+    };
+    let accent = palette.Azzurro;
+    try {
+      const stored = localStorage.getItem('lotteria.accent');
+      if (Object.values(palette).includes(stored)) accent = stored;
+    } catch { /* Il colore resta disponibile nella sessione. */ }
+    document.documentElement.style.setProperty('--accent', accent);
+    let pendingAccent = accent;
+    const colors = byId('colors');
+
+    function chooseColor(value) {
+      pendingAccent = value;
+      for (const swatch of colors.children) {
+        swatch.setAttribute('aria-pressed', String(swatch.value === value));
+      }
+    }
+
+    for (const [name, value] of Object.entries(palette)) {
+      const swatch = document.createElement('button');
+      swatch.type = 'button';
+      swatch.value = value;
+      swatch.textContent = name;
+      swatch.style.setProperty('--swatch', value);
+      swatch.addEventListener('click', () => chooseColor(value));
+      colors.append(swatch);
+    }
 
     function configure() {
       const { from, target, size } = saved;
@@ -271,6 +312,7 @@
       if (previous) previous.setAttribute('aria-pressed', 'false');
       button.setAttribute('aria-pressed', 'true');
       showNumber(current, number);
+      current.classList.add('positive');
       stageTitle.textContent = 'Estratto ' + (index + 1) + ' di ' + round.target;
       announcement.textContent = stageTitle.textContent + '. Numero ' + number;
     }
@@ -298,6 +340,7 @@
       minimum.value = saved.from;
       maximum.value = saved.to;
       quantity.value = saved.target;
+      chooseColor(accent);
       panel.showModal();
     });
     byId('cancel').addEventListener('click', () => panel.close());
@@ -308,6 +351,11 @@
       const values = validateSettings();
       if (!values) return;
       saved = values;
+      accent = pendingAccent;
+      document.documentElement.style.setProperty('--accent', accent);
+      try {
+        localStorage.setItem('lotteria.accent', accent);
+      } catch { /* Il browser può bloccare il salvataggio locale. */ }
       updateProgress();
       panel.close();
     });
@@ -349,6 +397,7 @@
       round = undefined;
       inputs.forEach((field) => { field.disabled = false; });
       results.replaceChildren();
+      current.classList.remove('positive');
       showNumber(current, '–');
       updateProgress();
       stageTitle.textContent = 'Pronto per estrarre';
